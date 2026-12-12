@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Mandate Simulator</title>
+<meta name="description" content="Give an AI shopping agent a mandate and see when it can pay alone with local payment methods, and when it must ask you.">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1a2230;--muted:#5f6b7a;--line:#e2e6ec;--accent:#1f3a5f;--good:#1a7f4b;--warn:#a86a00;--bad:#c0392b;--chip:#eef2f7}
+@media (prefers-color-scheme:dark){:root{--bg:#0f141b;--card:#171e27;--ink:#e6ebf2;--muted:#9aa5b4;--line:#2a3440;--accent:#8fb4e3;--good:#4cc38a;--warn:#e3b341;--bad:#ff7b72;--chip:#212b37}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:24px 16px 56px}
+h1{margin:0 0 4px;font-size:26px;letter-spacing:-.01em}
+.sub{margin:0;color:var(--muted);max-width:760px}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:20px;margin-top:20px;align-items:start}
+@media (max-width:880px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.card h2{margin:0 0 12px;font-size:16px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+select,input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cats{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.cats label{display:flex;align-items:center;gap:6px;margin:0;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--ink);font-size:13px;cursor:pointer}
+.cats input{width:auto;margin:0}
+.meter{margin-top:12px;font-size:13px;color:var(--muted)}
+.bar{height:8px;background:var(--chip);border-radius:999px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.task{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+.task:hover{border-color:var(--accent)}
+.task b{display:block}
+.task span{font-size:13px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid currentColor;white-space:nowrap}
+.ok{color:var(--good)}.ask{color:var(--warn)}.no{color:var(--bad)}
+.log{max-height:420px;overflow:auto}
+.entry{border-left:3px solid var(--line);padding:8px 12px;margin-bottom:10px;background:var(--bg);border-radius:0 8px 8px 0}
+.entry.ok{border-color:var(--good)}.entry.ask{border-color:var(--warn)}.entry.no{border-color:var(--bad)}
+.entry .t{color:var(--ink);font-weight:600}
+.entry .d{color:var(--muted);font-size:13px}
+.entry .steps{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px}
+.modal.show{display:flex}
+.modal .box{background:var(--card);border-radius:14px;max-width:420px;width:100%;padding:20px;border:1px solid var(--line)}
+.btns{display:flex;gap:8px;margin-top:14px}
+button.b{flex:1;padding:9px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent);font:inherit;cursor:pointer}
+button.b.p{background:var(--accent);color:var(--card)}
+.muted{color:var(--muted);font-size:13px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Agent Mandate Simulator</h1>
+<p class="sub">Give an AI shopping agent permission in advance, then send it shopping. See when it can pay <b>alone</b>, when it must <b>ask you</b>, and how the answer depends on the local payment methods in each market. <span class="muted">Illustrative only: method capabilities are simplified examples, not statements about any specific provider.</span></p>
+
+<div class="grid">
+<div>
+<div class="card">
+<h2>1 · Your mandate to the agent</h2>
+<label for="market">Market</label>
+<select id="market"></select>
+<div class="row2">
+<div><label for="per">Max per purchase (€)</label><input id="per" type="number" value="150" min="0"></div>
+<div><label for="total">Max per month (€)</label><input id="total" type="number" value="400" min="0"></div>
+</div>
+<div class="row2">
+<div><label for="step">Ask me above (€)</label><input id="step" type="number" value="100" min="0"></div>
+<div><label for="days">Valid for (days)</label><input id="days" type="number" value="30" min="1"></div>
+</div>
+<label>Allowed categories</label>
+<div class="cats" id="cats"></div>
+<label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--ink)"><input type="checkbox" id="newm" checked style="width:auto"> Ask me before paying a new merchant</label>
+<div class="meter">Spent this month: <b id="spent">€0</b> of <b id="cap">€400</b><div class="bar"><i id="sbar"></i></div></div>
+<div class="btns"><button class="b" id="reset">Reset month</button><button class="b" id="revoke">Revoke mandate</button></div>
+</div>
+
+<div class="card">
+<h2>Payment methods in this market</h2>
+<table><thead><tr><th>Method</th><th>Agent alone?</th></tr></thead><tbody id="methods"></tbody></table>
+<p class="muted" style="margin:8px 0 0">The agent prefers methods that can pay alone under a mandate, in this order.</p>
+</div>
+</div>
+
+<div>
+<div class="card">
+<h2>2 · Send the agent shopping</h2>
+<div class="tasks" id="tasks"></div>
+</div>
+<div class="card">
+<h2>3 · What the agent did</h2>
+<div class="log" id="log"><p class="muted">No purchases yet. Pick a task above.</p></div>
+</div>
+</div>
+</div>
+
+<footer>Companion to the paper <a href="https://github.com/mohitchandna26/agentic-payments-lpm/blob/main/paper.md">Agents can pay with cards. What about everything else?</a> by <a href="https://github.com/mohitchandna26">Mohit Chandna</a>. Runs entirely in your browser.</footer>
+</div>
+
+<div class="modal" id="modal"><div class="box">
+<h2 style="margin:0 0 6px;font-size:18px">Your agent is asking for approval</h2>
+<p id="mtext" style="margin:0"></p>
+<p class="muted" id="mwhy"></p>
+<div class="btns"><button class="b" id="decline">Decline</button><button class="b p" id="approve">Approve</button></div>
+</div></div>
+
+<script>
+// Illustrative capabilities: 'alone' = can pay under a mandate without the shopper; 'present' = needs the shopper to approve in the moment
+const MARKETS={
+ "Germany":[["Bank direct debit (mandate)","alone"],["Agent card token","alone"],["BNPL with agent token","alone"],["Local wallet (in-app approval)","present"],["Bank redirect","present"]],
+ "France":[["Agent card token","alone"],["Bank direct debit (mandate)","alone"],["Local wallet (in-app approval)","present"],["Bank redirect","present"]],
+ "United Kingdom":[["Open banking recurring payment (VRP-style mandate)","alone"],["Agent card token","alone"],["Pay by bank (single payment)","present"]],
+ "UAE":[["Agent card token","alone"],["BNPL with agent token","alone"],["Mobile wallet (in-app approval)","present"],["Instant bank transfer","present"]],
+ "Saudi Arabia":[["BNPL with agent token","alone"],["International card token","alone"],["Domestic debit card","present"],["Instant bank transfer","present"]]
+};
+const CATS=["Groceries","Travel","Electronics","Subscriptions"];
+const TASKS=[
+ {n:"Weekly groceries",m:"FreshBasket",c:"Groceries",a:84,known:true},
+ {n:"Train tickets",m:"RailNow",c:"Travel",a:46,known:true},
+ {n:"Big grocery order",m:"FreshBasket",c:"Groceries",a:128,known:true},
+ {n:"Streaming renewal",m:"StreamPlus",c:"Subscriptions",a:12,known:true},
+ {n:"Groceries from a new shop",m:"CornerGreens",c:"Groceries",a:39,known:false},
+ {n:"Noise-cancelling headphones",m:"TechHub",c:"Electronics",a:229,known:true},
+ {n:"Weekend hotel",m:"StayEasy",c:"Travel",a:180,known:true}
+];
+const $=id=>document.getElementById(id);
+let spent=0, revoked=false, start=Date.now(), pending=null;
+const allowed=new Set(["Groceries","Travel","Subscriptions"]);
+$("market").innerHTML=Object.keys(MARKETS).map(m=>`<option>${m}</option>`).join('');
+$("cats").innerHTML=CATS.map(c=>`<label><input type="checkbox" value="${c}" ${allowed.has(c)?'checked':''}>${c}</label>`).join('');
+$("tasks").innerHTML=TASKS.map((t,i)=>`<button class="task" data-i="${i}"><b>${t.n}</b><span>${t.m} · ${t.c} · €${t.a}${t.known?'':' · new merchant'}</span></button>`).join('');
+function methods(){const ms=MARKETS[$("market").value];$("methods").innerHTML=ms.map(([n,c])=>`<tr><td>${n}</td><td>${c==='alone'?'<span class="pill ok">Yes, with mandate</span>':'<span class="pill ask">Needs you</span>'}</td></tr>`).join('')}
+function meter(){const cap=+$("total").value||0;$("spent").textContent='€'+spent;$("cap").textContent='€'+cap;$("sbar").style.width=Math.min(100,cap?spent/cap*100:0)+'%'}
+function log(cls,title,detail,steps){const l=$("log");if(l.querySelector('p.muted'))l.innerHTML='';const e=document.createElement('div');e.className='entry '+cls;e.innerHTML=`<div class="t">${title}</div><div class="d">${detail}</div><ol class="steps">${steps.map(s=>`<li>${s}</li>`).join('')}</ol>`;l.prepend(e)}
+function decide(t){
+ const per=+$("per").value||0,total=+$("total").value||0,step=+$("step").value||0,days=+$("days").value||0;
+ const cats=new Set([...document.querySelectorAll('#cats input:checked')].map(x=>x.value));
+ const ms=MARKETS[$("market").value];const alone=ms.find(m=>m[1]==='alone');const present=ms.find(m=>m[1]==='present');
+ const steps=[`Task: ${t.n} at ${t.m} (${t.c}), €${t.a}`];
+ if(revoked){steps.push('Mandate status: revoked');return log('no','Blocked: mandate revoked','The shopper revoked the agent\'s permission. No payment attempted.',steps)}
+ if((Date.now()-start)/864e5>days){steps.push('Mandate expired');return log('no','Blocked: mandate expired','The permission period has ended.',steps)}
+ if(!cats.has(t.c)){steps.push(`Category "${t.c}" is not in the mandate`);return log('no','Blocked: category not allowed',`The mandate doesn't cover ${t.c.toLowerCase()}.`,steps)}
+ steps.push('Category allowed ✓');
+ if(t.a>per){steps.push(`€${t.a} is above the per-purchase limit of €${per}`);return ask(t,`€${t.a} is above your per-purchase limit (€${per}).`,steps,present||alone)}
+ if(spent+t.a>total){steps.push(`Would take monthly spend to €${spent+t.a}, above €${total}`);return ask(t,`This would take you over your monthly limit (€${total}).`,steps,present||alone)}
+ steps.push('Within limits ✓');
+ if(!t.known&&$("newm").checked){steps.push('New merchant: your rule says ask first');return ask(t,`${t.m} is a new merchant.`,steps,present||alone)}
+ if(t.a>step){steps.push(`€${t.a} is above your "ask me" threshold of €${step}`);return ask(t,`€${t.a} is above your ask-me threshold (€${step}).`,steps,present||alone)}
+ if(!alone){steps.push('No payment method in this market can pay without you');return ask(t,'No local method here can pay without your approval.',steps,present)}
+ steps.push(`Chose "${alone[0]}": can pay alone under the mandate`);
+ spent+=t.a;meter();steps.push(`Paid €${t.a}. Signed record kept: mandate + cart + agent ID`);
+ log('ok',`Paid alone: €${t.a} at ${t.m}`,`Method: ${alone[0]}. Initiated by: agent_alone.`,steps);
+}
+function ask(t,why,steps,method){pending={t,steps,method};$("mtext").innerHTML=`<b>${t.n}</b> at ${t.m} for <b>€${t.a}</b>`;$("mwhy").textContent=why+(method?` You'd approve with: ${method[0]}.`:'');$("modal").classList.add('show')}
+$("approve").onclick=()=>{const {t,steps,method}=pending;$("modal").classList.remove('show');spent+=t.a;meter();steps.push(`You approved. Paid with "${method?method[0]:'your choice'}"`);log('ask',`Paid after your approval: €${t.a} at ${t.m}`,'Initiated by: agent_shopper_present.',steps);pending=null};
+$("decline").onclick=()=>{const {t,steps}=pending;$("modal").classList.remove('show');steps.push('You declined. Nothing paid');log('no',`Declined by you: ${t.n}`,'The agent will not retry without new instructions.',steps);pending=null};
+document.addEventListener('click',e=>{const b=e.target.closest('.task');if(b)decide(TASKS[+b.dataset.i])});
+$("market").onchange=methods;$("total").oninput=meter;
+$("reset").onclick=()=>{spent=0;revoked=false;start=Date.now();$("revoke").textContent='Revoke mandate';meter();log('ok','New month started','Spending counter reset and mandate active.',['Mandate active'])};
+$("revoke").onclick=()=>{revoked=!revoked;$("revoke").textContent=revoked?'Restore mandate':'Revoke mandate';log(revoked?'no':'ok',revoked?'Mandate revoked':'Mandate restored',revoked?'Merchants and PSPs are notified; agent payments now fail.':'The agent can pay again within your limits.',[revoked?'webhook: mandate.revoked':'webhook: mandate.active'])};
+methods();meter();
+</script>
+</body>
+</html>
